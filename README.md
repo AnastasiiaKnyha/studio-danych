@@ -13,7 +13,7 @@ Aplikacja prowadzi od wczytania pliku CSV przez sprawdzenie i czyszczenie danych
 |---|---|---|
 | Lab 6 | profil danych, reguły jakości, czyszczenie, raport przed i po | gotowe |
 | Lab 7 | wykresy w Matplotlib i Seaborn, korelacja | gotowe |
-| Lab 8 | okienko w Tkinterze | w planach |
+| Lab 8 | okno w Tkinter, wczytanie, profil i wybór parametrów | gotowe |
 | Lab 9 | wykres w okienku, eksport, dokumentacja | w planach |
 
 ## Wymagania
@@ -72,6 +72,27 @@ Najpierw trzeba uruchomić `run_lab6.py`, bo wykresy korzystają z pliku `wyniki
 
 Program blokuje wykres z komunikatem, gdy kolumna ma zły typ, ma tylko jedną wartość albo ma za dużo kategorii. Kolumny z wartościami True i False są traktowane jak kategorie.
 
+## Okno aplikacji
+
+```
+python3 app.py
+```
+
+Można od razu podać plik, na przykład `python3 app.py dane/housing.csv`.
+
+| Zakładka | Co pokazuje |
+|---|---|
+| Dane | podgląd pierwszych 200 rekordów bieżących danych |
+| Profil | liczba rekordów i kolumn, duplikaty, typy, braki, wartości unikalne i statystyki |
+| Czyszczenie | wybór operacji, kolumny i parametrów, sprawdzenie reguły bez zmian i dziennik zmian |
+| Wykresy | wybór rodzaju wykresu i kolumn, które do niego pasują |
+
+Listy kolumn zależą od wybranej operacji albo wykresu. Na przykład przy uzupełnianiu braków są tylko kolumny z brakami, a przy histogramie tylko kolumny liczbowe. Po wczytaniu innego pliku, po każdej operacji i po powrocie do danych surowych wszystkie zakładki odświeżają się same.
+
+Błędny plik nie zamyka aplikacji. Pojawia się komunikat, a poprzednie dane zostają. Przycisk Sprawdź bez zmian tylko liczy rekordy, które łamią regułę, i niczego nie zmienia. Dane zmieniają się dopiero po kliknięciu Wykonaj operację.
+
+Sesja z danymi należy do obiektu okna, a każda zakładka dostaje ją przez metodę refresh. W kodzie nie ma zmiennych globalnych. Logika operacji jest w plikach studio/operations.py i studio/params.py, które nie korzystają z Tkinter.
+
 ## Wnioski z wykresów
 
 - Dochód i wartość domu mają korelację 0,69. W okręgach z wyższym dochodem domy są zwykle droższe. To tylko korelacja, a nie dowód, że dochód powoduje wyższą cenę. Oba mogą zależeć od położenia okręgu.
@@ -125,7 +146,7 @@ Wartości odstające są wykrywane metodą IQR. Wartość jest odstająca, gdy j
 pytest -v
 ```
 
-Jest 36 testów. Sprawdzają wczytywanie z różnymi separatorami, błędne pliki, wszystkie operacje czyszczenia, to, że operacje nie zmieniają innych kolumn, dziennik zmian, powrót do danych surowych oraz wykresy, czyli tytuły i opisy osi, blokowanie złych kolumn i zapis do PNG i SVG.
+Jest 55 testów. Sprawdzają wczytywanie z różnymi separatorami, błędne pliki, wszystkie operacje czyszczenia, to, że operacje nie zmieniają innych kolumn, dziennik zmian, powrót do danych surowych, wykresy, odczyt parametrów z pól okna oraz samo okno. Testy okna sprawdzają, że błędny plik nie zamyka aplikacji, że listy kolumn odświeżają się po zmianie danych i że zły wykres jest blokowany z komunikatem.
 
 ## Wykorzystanie AI
 
@@ -138,3 +159,5 @@ Przy pracy korzystałam z pomocy AI (Claude). Pomógł mi zrobić plan realizacj
 - zbiór California Housing https://github.com/ageron/handson-ml/tree/master/datasets/housing
 - Matplotlib https://matplotlib.org/stable/users/index.html
 - Seaborn https://seaborn.pydata.org/tutorial.html
+- Tkinter i ttk https://docs.python.org/3/library/tkinter.ttk.html
+- tkinter.filedialog https://docs.python.org/3/library/dialog.html
