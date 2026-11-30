@@ -1,0 +1,113 @@
+import tkinter as tk
+from tkinter import messagebox, ttk
+
+from studio.charts import build_figure, columns_for_chart
+from studio.errors import DataError
+from studio.gui.widgets import set_choices
+from studio.session import DataSession
+
+# name in the window and the kind used by build_figure
+CHART_NAMES = {
+    "histogram": "histogram",
+    "punktowy": "scatter",
+    "pudełkowy": "box",
+    "słupkowy": "bar",
+}
+NO_GROUP = "(bez grup)"
+
+
+class ChartTab(ttk.Frame):
+    # choice of chart kind and columns that fit it
+
+    def __init__(self, master: tk.Misc) -> None:
+        super().__init__(master, padding=10)
+        self.session: DataSession | None = None
+
+        form = ttk.Frame(self)
+        form.pack(fill="x")
+
+        ttk.Label(form, text="Rodzaj wykresu").grid(row=0, column=0, sticky="w")
+        self.kind_box = ttk.Combobox(form, values=list(CHART_NAMES), state="readonly", width=12)
+        self.kind_box.set("histogram")
+        self.kind_box.grid(row=0, column=1, sticky="w", padx=5, pady=3)
+        self.kind_box.bind("<<ComboboxSelected>>", lambda event: self.update_columns())
+
+        ttk.Label(form, text="Kolumna").grid(row=0, column=2, sticky="w")
+        self.x_box = ttk.Combobox(form, state="readonly", width=24)
+        self.x_box.grid(row=0, column=3, sticky="w", padx=5, pady=3)
+
+        self.y_label = tk.StringVar(value="Druga kolumna")
+        ttk.Label(form, textvariable=self.y_label).grid(row=0, column=4, sticky="w")
+        self.y_box = ttk.Combobox(form, state="disabled", width=24)
+        self.y_box.grid(row=0, column=5, sticky="w", padx=5, pady=3)
+
+        # with this option the lists show every column, wrong ones are blocked with a message
+        self.all_columns = tk.BooleanVar(value=False)
+        ttk.Checkbutton(
+            form, text="Pokaż wszystkie kolumny", variable=self.all_columns, command=self.update_columns
+        ).grid(row=1, column=0, columnspan=3, sticky="w", pady=3)
+
+        ttk.Button(self, text="Rysuj wykres", command=self.draw).pack(anchor="w", pady=8)
+
+        self.result = tk.StringVar(value="Wybierz rodzaj wykresu i kolumny.")
+        ttk.Label(self, textvariable=self.result).pack(anchor="w")
+
+        # place for the chart in the window
+        self.chart_area = ttk.LabelFrame(self, text="Wykres", padding=10)
+        self.chart_area.pack(fill="both", expand=True, pady=(8, 0))
+        ttk.Label(self.chart_area, text="Tutaj pojawi się wykres.").pack()
+
+        self.update_columns()
+
+    def refresh(self, session: DataSession | None) -> None:
+        self.session = session
+        self.update_columns()
+
+    def chart_kind(self) -> str:
+        return CHART_NAMES[self.kind_box.get()]
+
+    def update_columns(self) -> None:
+        kind = self.chart_kind()
+        if self.session is None:
+            first, second = [], []
+        elif self.all_columns.get():
+            every = [str(column) for column in self.session.current.columns]
+            first = every
+            second = every if kind in ("scatter", "box") else []
+        else:
+            first, second = columns_for_chart(self.session.current, kind)
+
+        set_choices(self.x_box, first)
+
+        if kind == "scatter":
+            self.y_label.set("Oś Y")
+            set_choices(self.y_box, second)
+            self.y_box.configure(state="readonly")
+        elif kind == "box":
+            self.y_label.set("Grupy")
+            set_choices(self.y_box, [NO_GROUP] + second)
+            self.y_box.configure(state="readonly")
+        else:
+            self.y_label.set("Druga kolumna")
+            set_choices(self.y_box, [])
+            self.y_box.configure(state="disabled")
+
+    def second_column(self) -> str | None:
+        value = self.y_box.get()
+        if value in ("", NO_GROUP):
+            return None
+        return value
+
+    def draw(self) -> None:
+        if self.session is None:
+            messagebox.showinfo("Brak danych", "Najpierw wczytaj plik CSV.")
+            return
+        if self.x_box.get() == "":
+            messagebox.showwarning("Brak kolumny", "Żadna kolumna nie pasuje do tego wykresu. Wybierz inny rodzaj wykresu.")
+            return
+        try:
+            fig = build_figure(self.session.current, self.chart_kind(), self.x_box.get(), self.second_column())
+        except DataError as error:
+            messagebox.showwarning("Wykres zablokowany", str(error))
+            return
+        self.result.set(f"Wykres gotowy: {fig.axes[0].get_title()}")
