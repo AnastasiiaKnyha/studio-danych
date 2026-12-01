@@ -51,7 +51,29 @@ def compare_table(before: pd.DataFrame, after: pd.DataFrame) -> pd.DataFrame:
     })
 
 
-def build_report(session: DataSession, source: Path, rules: list[Rule], outlier_columns: list[str], factor: float) -> str:
+def rules_lines(frame: pd.DataFrame, rules: list[Rule], outlier_columns: list[str], factor: float) -> list[str]:
+    lines = ["Zakresy poprawnych wartości:"]
+    if rules:
+        lines.append(rules_table(frame, rules).to_string(index=False))
+    else:
+        lines.append("Brak reguł zakresu dla kolumn tego pliku.")
+    lines.append("")
+    lines.append(f"Wartości odstające metodą IQR, k = {factor}:")
+    if outlier_columns:
+        lines.append(outliers_table(frame, outlier_columns, factor).to_string(index=False))
+    else:
+        lines.append("Brak kolumn do sprawdzenia wartości odstających.")
+    return lines
+
+
+def build_report(
+    session: DataSession,
+    source: Path,
+    rules: list[Rule] | None = None,
+    outlier_columns: list[str] | None = None,
+    factor: float = 1.5,
+) -> str:
+    # without rules and outlier columns the report is made from the window, where rules are in the log
     raw = session.raw
     clean = session.current
     lines = []
@@ -70,21 +92,17 @@ def build_report(session: DataSession, source: Path, rules: list[Rule], outlier_
     lines.append("")
 
     lines.append("2. REGUŁY JAKOŚCI NA DANYCH SUROWYCH (tylko wykrycie, bez zmian)")
-    lines.append("Zakresy poprawnych wartości:")
-    if rules:
-        lines.append(rules_table(raw, rules).to_string(index=False))
+    if rules is None and outlier_columns is None:
+        lines.append("Reguły zostały wybrane w oknie aplikacji. Ich parametry i liczba zmienionych rekordów są w punkcie 3.")
     else:
-        lines.append("Brak reguł zakresu dla kolumn tego pliku.")
-    lines.append("")
-    lines.append(f"Wartości odstające metodą IQR, k = {factor}:")
-    if outlier_columns:
-        lines.append(outliers_table(raw, outlier_columns, factor).to_string(index=False))
-    else:
-        lines.append("Brak kolumn do sprawdzenia wartości odstających.")
+        lines.extend(rules_lines(raw, rules or [], outlier_columns or [], factor))
     lines.append("")
 
     lines.append("3. WYKONANE OPERACJE")
-    lines.append(session.log_table().to_string(index=False))
+    if session.log:
+        lines.append(session.log_table().to_string(index=False))
+    else:
+        lines.append("Nie wykonano jeszcze żadnych operacji.")
     lines.append("")
 
     lines.append("4. DANE PO CZYSZCZENIU")
