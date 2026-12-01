@@ -1,7 +1,11 @@
 import tkinter as tk
-from tkinter import messagebox, ttk
+from pathlib import Path
+from tkinter import filedialog, messagebox, ttk
 
-from studio.charts import build_figure, columns_for_chart
+from matplotlib.backends.backend_tkagg import FigureCanvasTkAgg
+from matplotlib.figure import Figure
+
+from studio.charts import build_figure, columns_for_chart, save_figure
 from studio.errors import DataError
 from studio.gui.widgets import set_choices
 from studio.session import DataSession
@@ -22,6 +26,9 @@ class ChartTab(ttk.Frame):
     def __init__(self, master: tk.Misc) -> None:
         super().__init__(master, padding=10)
         self.session: DataSession | None = None
+        # the chart that is shown now and its canvas in the window
+        self.figure: Figure | None = None
+        self.canvas: FigureCanvasTkAgg | None = None
 
         form = ttk.Frame(self)
         form.pack(fill="x")
@@ -47,7 +54,11 @@ class ChartTab(ttk.Frame):
             form, text="Pokaż wszystkie kolumny", variable=self.all_columns, command=self.update_columns
         ).grid(row=1, column=0, columnspan=3, sticky="w", pady=3)
 
-        ttk.Button(self, text="Rysuj wykres", command=self.draw).pack(anchor="w", pady=8)
+        buttons = ttk.Frame(self)
+        buttons.pack(fill="x", pady=8)
+        ttk.Button(buttons, text="Rysuj wykres", command=self.draw).pack(side="left")
+        self.save_button = ttk.Button(buttons, text="Zapisz wykres", command=self.choose_save_path, state="disabled")
+        self.save_button.pack(side="left", padx=8)
 
         self.result = tk.StringVar(value="Wybierz rodzaj wykresu i kolumny.")
         ttk.Label(self, textvariable=self.result).pack(anchor="w")
@@ -55,13 +66,18 @@ class ChartTab(ttk.Frame):
         # place for the chart in the window
         self.chart_area = ttk.LabelFrame(self, text="Wykres", padding=10)
         self.chart_area.pack(fill="both", expand=True, pady=(8, 0))
-        ttk.Label(self.chart_area, text="Tutaj pojawi się wykres.").pack()
+        self.placeholder = ttk.Label(self.chart_area, text="Tutaj pojawi się wykres.")
+        self.placeholder.pack()
 
         self.update_columns()
 
     def refresh(self, session: DataSession | None) -> None:
         self.session = session
         self.update_columns()
+        # an old chart would show data that is no longer current
+        if self.figure is not None:
+            self.clear_chart()
+            self.result.set("Dane się zmieniły. Narysuj wykres jeszcze raz.")
 
     def chart_kind(self) -> str:
         return CHART_NAMES[self.kind_box.get()]
@@ -110,4 +126,45 @@ class ChartTab(ttk.Frame):
         except DataError as error:
             messagebox.showwarning("Wykres zablokowany", str(error))
             return
+        self.show_figure(fig)
         self.result.set(f"Wykres gotowy: {fig.axes[0].get_title()}")
+
+    def show_figure(self, fig: Figure) -> None:
+        # the previous canvas is removed first, so only one chart is in the window
+        self.clear_chart()
+        self.placeholder.pack_forget()
+        self.canvas = FigureCanvasTkAgg(fig, master=self.chart_area)
+        self.canvas.draw()
+        self.canvas.get_tk_widget().pack(fill="both", expand=True)
+        self.figure = fig
+        self.save_button.configure(state="normal")
+
+    def clear_chart(self) -> None:
+        if self.canvas is not None:
+            self.canvas.get_tk_widget().destroy()
+        self.canvas = None
+        self.figure = None
+        self.save_button.configure(state="disabled")
+        self.placeholder.pack()
+
+    def choose_save_path(self) -> None:
+        path = filedialog.asksaveasfilename(
+            title="Zapisz wykres",
+            defaultextension=".png",
+            initialfile="wykres.png",
+            filetypes=[("Obraz PNG", "*.png"), ("Dokument PDF", "*.pdf"), ("Grafika SVG", "*.svg")],
+        )
+        if path:
+            self.export_chart(Path(path))
+
+    def export_chart(self, path: Path) -> bool:
+        if self.figure is None:
+            messagebox.showinfo("Brak wykresu", "Najpierw narysuj wykres.")
+            return False
+        try:
+            save_figure(self.figure, path)
+        except DataError as error:
+            messagebox.showerror("Nie udało się zapisać wykresu", str(error))
+            return False
+        messagebox.showinfo("Zapisano", f"Wykres zapisano w pliku {path.name}.")
+        return True
