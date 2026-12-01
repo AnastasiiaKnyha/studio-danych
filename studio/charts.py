@@ -6,6 +6,7 @@ from matplotlib.figure import Figure
 
 from studio.columns import category_columns, category_values, numeric_columns, numeric_values
 from studio.errors import DataError
+from studio.export import write_error_message
 
 # every function returns a Figure, so the same chart can be saved to a file or shown in the window later
 CHART_KINDS = ["histogram", "scatter", "box", "bar"]
