@@ -162,4 +162,7 @@ def build_figure(frame: pd.DataFrame, kind: str, x: str, y: str | None = None) -
 def save_figure(fig: Figure, path: Path) -> None:
     if path.suffix.lower() not in SAVE_FORMATS:
         raise DataError(f"Nieobsługiwany format \"{path.suffix}\". Wybierz PNG, PDF albo SVG.")
-    fig.savefig(path, dpi=150, bbox_inches="tight")
+    try:
+        fig.savefig(path, dpi=150, bbox_inches="tight")
+    except OSError as error:
+        raise DataError(write_error_message(path, error))
