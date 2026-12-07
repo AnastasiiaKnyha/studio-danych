@@ -97,3 +97,71 @@ def test_buttons_without_file_show_message(app, messages):
     app.cleaning_tab.run()
     app.chart_tab.draw()
     assert messages == ["Najpierw wczytaj plik CSV.", "Najpierw wczytaj plik CSV."]
+
+
+
+def draw_histogram(app) -> None:
+    app.load_file(SAMPLES / "braki.csv")
+    app.chart_tab.kind_box.set("histogram")
+    app.chart_tab.update_columns()
+    app.chart_tab.x_box.set("wiek")
+    app.chart_tab.draw()
+
+
+def test_chart_is_embedded_in_window(app):
+    draw_histogram(app)
+    assert app.chart_tab.canvas is not None
+    assert app.chart_tab.canvas.get_tk_widget().winfo_exists()
+
+
+def test_previous_chart_is_removed(app):
+    draw_histogram(app)
+    old_widget = app.chart_tab.canvas.get_tk_widget()
+    app.chart_tab.draw()
+    assert not old_widget.winfo_exists()
+    assert app.chart_tab.canvas.get_tk_widget().winfo_exists()
+
+
+def test_chart_is_cleared_after_data_change(app):
+    draw_histogram(app)
+    app.cleaning_tab.run()
+    assert app.chart_tab.canvas is None
+    assert "Narysuj wykres jeszcze raz" in app.chart_tab.result.get()
+
+
+def test_export_chart_png_and_svg(app, messages, tmp_path):
+    draw_histogram(app)
+    assert app.chart_tab.export_chart(tmp_path / "wykres.png") is True
+    assert app.chart_tab.export_chart(tmp_path / "wykres.svg") is True
+    assert (tmp_path / "wykres.png").stat().st_size > 0
+    assert (tmp_path / "wykres.svg").stat().st_size > 0
+
+
+def test_save_without_chart_shows_message(app, messages, tmp_path):
+    app.load_file(SAMPLES / "braki.csv")
+    assert app.chart_tab.export_chart(tmp_path / "wykres.png") is False
+    assert messages == ["Najpierw narysuj wykres."]
+
+
+def test_exported_csv_can_be_loaded_again(app, messages, tmp_path):
+    app.load_file(SAMPLES / "braki.csv")
+    app.cleaning_tab.run()
+    path = tmp_path / "cleaned.csv"
+    assert app.export_csv(path) is True
+    assert app.load_file(path) is True
+    assert len(app.session.current) == 8
+
+
+def test_write_error_does_not_close_app(app, messages, tmp_path):
+    app.load_file(SAMPLES / "braki.csv")
+    assert app.export_csv(tmp_path / "nie_ma_folderu" / "cleaned.csv") is False
+    assert "Nie udało się zapisać" in messages[0]
+    assert app.root.winfo_exists()
+
+
+def test_export_report_from_window(app, messages, tmp_path):
+    app.load_file(SAMPLES / "braki.csv")
+    app.cleaning_tab.run()
+    path = tmp_path / "raport_zmian.txt"
+    assert app.export_report(path) is True
+    assert "WYKONANE OPERACJE" in path.read_text(encoding="utf-8")
