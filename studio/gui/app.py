@@ -4,10 +4,12 @@ from pathlib import Path
 from tkinter import filedialog, messagebox, ttk
 
 from studio.errors import DataError
+from studio.export import save_csv, save_text
 from studio.gui.chart_tab import ChartTab
 from studio.gui.cleaning_tab import CleaningTab
 from studio.gui.data_tab import DataTab
 from studio.gui.profile_tab import ProfileTab
+from studio.report import build_report
 from studio.session import DataSession
 
 
@@ -20,7 +22,7 @@ class App:
         self.source: Path | None = None
 
         root.title("Studio jakości danych")
-        root.geometry("1100x720")
+        root.geometry("1100x800")
         # an unexpected error is shown in a window and the app keeps working
         root.report_callback_exception = self.show_unexpected_error
 
@@ -28,6 +30,8 @@ class App:
         toolbar.pack(fill="x")
         ttk.Button(toolbar, text="Wczytaj CSV", command=self.choose_file).pack(side="left")
         ttk.Button(toolbar, text="Przywróć dane surowe", command=self.reset).pack(side="left", padx=8)
+        ttk.Button(toolbar, text="Zapisz CSV", command=self.choose_csv_path).pack(side="left")
+        ttk.Button(toolbar, text="Zapisz raport zmian", command=self.choose_report_path).pack(side="left", padx=8)
 
         notebook = ttk.Notebook(root)
         notebook.pack(fill="both", expand=True, padx=10)
@@ -62,6 +66,50 @@ class App:
         self.session = session
         self.source = path
         self.refresh()
+        return True
+
+    def choose_csv_path(self) -> None:
+        path = filedialog.asksaveasfilename(
+            title="Zapisz oczyszczone dane",
+            defaultextension=".csv",
+            initialfile="cleaned.csv",
+            filetypes=[("Pliki CSV", "*.csv")],
+        )
+        if path:
+            self.export_csv(Path(path))
+
+    def export_csv(self, path: Path) -> bool:
+        if self.session is None:
+            messagebox.showinfo("Brak danych", "Najpierw wczytaj plik CSV.")
+            return False
+        try:
+            save_csv(self.session.current, path)
+        except DataError as error:
+            messagebox.showerror("Nie udało się zapisać danych", str(error))
+            return False
+        messagebox.showinfo("Zapisano", f"Zapisano {len(self.session.current)} rekordów w pliku {path.name}.")
+        return True
+
+    def choose_report_path(self) -> None:
+        path = filedialog.asksaveasfilename(
+            title="Zapisz raport zmian",
+            defaultextension=".txt",
+            initialfile="raport_zmian.txt",
+            filetypes=[("Plik tekstowy", "*.txt")],
+        )
+        if path:
+            self.export_report(Path(path))
+
+    def export_report(self, path: Path) -> bool:
+        if self.session is None or self.source is None:
+            messagebox.showinfo("Brak danych", "Najpierw wczytaj plik CSV.")
+            return False
+        try:
+            save_text(build_report(self.session, self.source), path)
+        except DataError as error:
+            messagebox.showerror("Nie udało się zapisać raportu", str(error))
+            return False
+        messagebox.showinfo("Zapisano", f"Raport zmian zapisano w pliku {path.name}.")
         return True
 
     def reset(self) -> None:
