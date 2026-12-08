@@ -184,7 +184,9 @@ Logika jest w plikach bez Tkinter, a okno tylko wywołuje gotowe funkcje. Sesja 
 | wyniki/raport.txt | raport przed i po dla danych referencyjnych |
 | wyniki/braki/ | wyniki dla pliku samples/braki.csv |
 | wyniki/wykresy/ | 7 wykresów PNG i macierz korelacji w SVG |
-| wyniki/aplikacja/ | dane, raport zmian i wykresy zapisane z okna aplikacji |
+| wyniki/aplikacja/ | plik od prowadzącej dane/california_housing_projekt2.csv po czyszczeniu w oknie, raport zmian oraz wykresy w PNG, SVG i PDF |
+
+Plik dane/california_housing_projekt2.csv to dane referencyjne od prowadzącej. Ma 20840 rekordów, 200 pełnych duplikatów, po 120 braków w każdej kolumnie, słowa zamiast liczb w czterech kolumnach oraz wartości niemożliwe, na przykład ujemne liczby i szerokość geograficzną 95.
 
 ## Testy
 
